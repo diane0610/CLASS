@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>파일 합치기 · 여러 파일을 하나로 정리</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#ECEEF3; --surface:#fff; --ink:#0F1420; --muted:#667085; --line:#DFE3EA; --dash:#B8C0CF;
+  --accent:#2447F5; --accent-ink:#fff; --soft:#E8ECFF; --warn:#FFB26B;
+  --font:"IBM Plex Sans KR","Noto Sans KR",system-ui,-apple-system,"Malgun Gothic",sans-serif;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#0B0E15; --surface:#141925; --ink:#F2F4F8; --muted:#8E99AD; --line:#232B3B; --dash:#3A4560;
+    --accent:#7F95FF; --accent-ink:#0B0E15; --soft:#1A2240; --warn:#B54708}
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);line-height:1.6;-webkit-font-smoothing:antialiased}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1080px;margin:0 auto;padding:52px 20px 88px}
+.hero{margin-bottom:34px}
+.hero h1{font-size:clamp(34px,6.2vw,58px);line-height:1.12;letter-spacing:-.035em;font-weight:700;margin:0 0 14px}
+.hero p{margin:0;max-width:520px;color:var(--muted);font-size:16px}
+.layout{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px;align-items:start}
+.layout.empty{grid-template-columns:minmax(0,1fr)}
+.layout.empty .side{display:none}
+.main{display:grid;gap:20px}
+.side{position:sticky;top:20px;display:grid;gap:14px}
+@media (max-width:860px){.layout{grid-template-columns:1fr}.side{position:static}}
+.hide{display:none!important}
+
+.drop{position:relative;display:grid;justify-items:center;gap:6px;text-align:center;background:var(--surface);border:1.5px dashed var(--dash);border-radius:28px;padding:44px 20px;cursor:pointer;transition:border-color .2s,background .2s}
+.layout.empty .drop{padding:88px 20px}
+.drop:hover,.drop.over{border-color:var(--accent);background:var(--soft)}
+.drop.over{border-style:solid}
+.drop svg{width:132px;height:auto;color:var(--accent);margin-bottom:12px}
+.drop b{font-size:20px;letter-spacing:-.02em;font-weight:600}
+.drop span{color:var(--muted);font-size:14px}
+.drop input{position:absolute;opacity:0;width:1px;height:1px}
+.drop:focus-within{outline:3px solid var(--accent);outline-offset:3px}
+
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:20px}
+.panel h2{font-size:17px;font-weight:700;margin:0 0 14px;letter-spacing:-.02em}
+#cnt{color:var(--muted);font-weight:500}
+.bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px;font-size:13px;color:var(--muted)}
+button{font:600 13px var(--font);color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:999px;padding:6px 13px;cursor:pointer;transition:border-color .15s}
+button:hover:not(:disabled){border-color:var(--ink)}
+button:disabled{opacity:.3;cursor:not-allowed}
+.bar #clear{margin-left:auto;border-color:transparent;color:var(--muted)}
+ul{list-style:none;margin:0;padding:0}
+li.f{display:flex;gap:12px;align-items:center;padding:12px 4px;border-top:1px solid var(--line)}
+li.f:first-child{border-top:0}
+.no{width:22px;text-align:right;color:var(--muted);font-variant-numeric:tabular-nums;font-size:13px}
+.nm{flex:1;min-width:0}
+.nm div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.nm small{color:var(--muted);font-size:12px}
+.tag{font-size:12px;font-weight:600;padding:2px 10px;border-radius:8px;background:var(--soft);color:var(--accent)}
+button.sm{width:30px;height:30px;padding:0;border-radius:50%;font-size:11px;display:inline-grid;place-items:center}
+
+.fields{display:grid;gap:16px}
+label.f2{display:grid;gap:6px;font-size:13px;font-weight:600;color:var(--muted)}
+input[type=text],select{font:500 15px var(--font);height:46px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);width:100%}
+.row{display:flex;gap:8px;align-items:center}
+#ext{color:var(--muted);font-weight:600}
+.chk{display:flex;gap:10px;align-items:center;font-size:14px;cursor:pointer}
+.chk input{width:18px;height:18px;accent-color:var(--accent)}
+.note{font-size:13px;color:var(--muted);margin:0}
+
+button.go{height:56px;width:100%;border:0;border-radius:999px;background:var(--accent);color:var(--accent-ink);font:700 17px var(--font);letter-spacing:-.01em;box-shadow:0 12px 26px -12px var(--accent)}
+button.go:hover:not(:disabled){filter:brightness(1.08)}
+button.go:disabled{opacity:.6}
+#status{font-size:14px;color:var(--muted);margin:0;text-align:center}
+#status:empty{display:none}
+
+.result{background:var(--ink);color:var(--bg);border-radius:20px;padding:20px;display:grid;gap:12px;animation:rise .4s ease}
+.result h2{margin:0;font-size:17px;letter-spacing:-.02em}
+.result p{margin:0;font-size:14px;opacity:.85}
+.result .skip{color:var(--warn);opacity:1}
+.result textarea{width:100%;height:190px;font:12px/1.55 ui-monospace,Consolas,monospace;padding:12px;border:0;border-radius:12px;background:rgba(127,127,127,.2);color:inherit;resize:vertical}
+a.dl{display:block;text-align:center;text-decoration:none;background:var(--accent);color:var(--accent-ink);border-radius:999px;padding:14px;font-weight:700}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}}
+@media (prefers-reduced-motion:reduce){.result{animation:none}.drop{transition:none}}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header class="hero">
+    <h1>여러 파일을,<br>하나로 정리해요.</h1>
+    <p>텍스트·CSV·PDF·이미지를 올리면 순서를 맞춰 한 파일로 합쳐 드려요. 파일은 이 브라우저 밖으로 나가지 않아요.</p>
+  </header>
+
+  <div class="layout empty" id="layout">
+    <div class="main">
+      <label class="drop" id="drop">
+        <svg viewBox="0 0 120 72" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="4" y="6" width="34" height="18" rx="4"/><rect x="4" y="27" width="34" height="18" rx="4"/><rect x="4" y="48" width="34" height="18" rx="4"/>
+          <path d="M46 36h22m-7-7 7 7-7 7"/>
+          <rect x="78" y="8" width="38" height="56" rx="6" fill="currentColor" fill-opacity=".12"/><path d="M86 24h22M86 34h22M86 44h14"/>
+        </svg>
+        <b>파일을 여기에 끌어다 놓으세요</b>
+        <span>또는 눌러서 고르기 · 텍스트, CSV, PDF, 이미지</span>
+        <input type="file" id="picker" multiple>
+      </label>
+
+      <section class="panel hide" id="listPanel">
+        <h2>올린 파일 <span id="cnt"></span></h2>
+        <div class="bar">
+          정렬
+          <button class="sm" style="width:auto;height:auto;padding:5px 12px;border-radius:999px" data-sort="name">이름순</button>
+          <button class="sm" style="width:auto;height:auto;padding:5px 12px;border-radius:999px" data-sort="date">수정일순</button>
+          <button class="sm" style="width:auto;height:auto;padding:5px 12px;border-radius:999px" data-sort="type">종류별</button>
+          <button id="clear" type="button">모두 지우기</button>
+        </div>
+        <ul id="list"></ul>
+      </section>
+    </div>
+
+    <aside class="side">
+      <section class="panel hide" id="optPanel">
+        <h2>합치기 설정</h2>
+        <div class="fields">
+          <label class="f2">합치는 방식
+            <select id="mode">
+              <option value="auto">자동으로 고르기</option>
+              <option value="text">텍스트·문서 → 문서 한 개</option>
+              <option value="csv">CSV → 표 한 개</option>
+              <option value="pdf">PDF·이미지 → PDF 한 개</option>
+            </select>
+          </label>
+          <p class="note" id="modeNote" style="margin-top:-8px"></p>
+
+          <div class="fields" id="textOpts">
+            <label class="f2">문서 제목<input type="text" id="docTitle" value="통합 문서"></label>
+            <label class="f2">형식
+              <select id="fmt"><option value="md">마크다운 (.md)</option><option value="txt">일반 텍스트 (.txt)</option></select>
+            </label>
+            <label class="chk"><input type="checkbox" id="optToc" checked> 맨 앞에 목차 넣기</label>
+            <label class="chk"><input type="checkbox" id="optMeta" checked> 각 파일의 크기·수정일 적기</label>
+          </div>
+          <div class="fields hide" id="csvOpts">
+            <label class="chk"><input type="checkbox" id="optSrc" checked> "원본파일" 열 추가</label>
+            <p class="note">열 이름이 달라도 모든 열을 합치고, 없는 칸은 비워 둬요.</p>
+          </div>
+
+          <label class="f2">저장할 파일 이름
+            <span class="row"><input type="text" id="outName" value="통합파일"><span id="ext">.md</span></span>
+          </label>
+        </div>
+      </section>
+
+      <button class="go hide" id="go" type="button">하나로 합치기</button>
+      <p id="status" role="status"></p>
+
+      <section class="result hide" id="result">
+        <h2>완성됐어요</h2>
+        <p id="summary"></p>
+        <p class="skip hide" id="skipped"></p>
+        <a class="dl" id="dl" download>합친 파일 내려받기</a>
+        <textarea id="preview" class="hide" readonly aria-label="미리보기"></textarea>
+      </section>
+    </aside>
+  </div>
+</main>
+
+<script>
+(function(){
+  var $ = function(id){ return document.getElementById(id); };
+  var files = [], seq = 0, outUrl = null;
+  var IMG = ["jpg","jpeg","png","webp","gif","bmp"];
+  var TEXT = ["txt","md","markdown","csv","tsv","json","html","htm","css","js","ts","jsx","tsx","py","java","c","cpp","h","cs","go","rs","php","rb","sql","xml","yml","yaml","log","ini","sh","bat","svg","tex"];
+  var LANG = {js:"js",ts:"ts",jsx:"jsx",tsx:"tsx",py:"python",java:"java",c:"c",cpp:"cpp",h:"c",cs:"csharp",go:"go",rs:"rust",php:"php",rb:"ruby",sql:"sql",xml:"xml",yml:"yaml",yaml:"yaml",sh:"bash",bat:"bat",json:"json",html:"html",htm:"html",css:"css",csv:"csv",tsv:"tsv",svg:"xml",tex:"tex"};
+
+  function ext(f){ var m = /\.([^.]+)$/.exec(f.name); return m ? m[1].toLowerCase() : ""; }
+  function isImg(f){ return IMG.indexOf(ext(f)) > -1; }
+  function isPdf(f){ return ext(f) === "pdf"; }
+  function isCsv(f){ var e = ext(f); return e === "csv" || e === "tsv"; }
+  function isText(f){ return TEXT.indexOf(ext(f)) > -1 || (f.type || "").indexOf("text/") === 0; }
+  function kind(f){ return isPdf(f) ? "PDF" : isImg(f) ? "이미지" : isCsv(f) ? "CSV" : isText(f) ? "텍스트" : "기타"; }
+  function size(n){ return n < 1024 ? n + " B" : n < 1048576 ? (n/1024).toFixed(1) + " KB" : (n/1048576).toFixed(1) + " MB"; }
+  function when(f){ return new Date(f.lastModified).toLocaleString("ko-KR"); }
+
+  /* 파일 추가 */
+  function add(list){
+    Array.prototype.forEach.call(list, function(f){ files.push({ id: ++seq, file: f }); });
+    render();
+  }
+  $("picker").addEventListener("change", function(){ add(this.files); this.value = ""; });
+  var drop = $("drop");
+  ["dragenter","dragover"].forEach(function(t){ drop.addEventListener(t, function(e){ e.preventDefault(); drop.classList.add("over"); }); });
+  ["dragleave","drop"].forEach(function(t){ drop.addEventListener(t, function(e){ e.preventDefault(); drop.classList.remove("over"); }); });
+  drop.addEventListener("drop", function(e){ add(e.dataTransfer.files); });
+
+  /* 목록 */
+  function render(){
+    var has = files.length > 0;
+    ["listPanel","optPanel","go"].forEach(function(id){ $(id).classList.toggle("hide", !has); });
+    $("layout").classList.toggle("empty", !has);
+    $("cnt").textContent = has ? "(" + files.length + "개)" : "";
+    $("list").innerHTML = files.map(function(it, i){
+      var f = it.file;
+      return '<li class="f"><span class="no">' + (i+1) + '</span><div class="nm"><div title="' + esc(f.name) + '">' + esc(f.name) + '</div><small>' + size(f.size) + ' · ' + when(f) + '</small></div>' +
+        '<span class="tag">' + kind(f) + '</span>' +
+        '<button class="sm" data-up="' + it.id + '" ' + (i === 0 ? "disabled" : "") + ' aria-label="위로">▲</button>' +
+        '<button class="sm" data-down="' + it.id + '" ' + (i === files.length-1 ? "disabled" : "") + ' aria-label="아래로">▼</button>' +
+        '<button class="sm" data-del="' + it.id + '" aria-label="삭제">✕</button></li>';
+    }).join("");
+    refreshOpts();
+  }
+  function esc(s){ return String(s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+  function idx(id){ for (var i = 0; i < files.length; i++) if (files[i].id == id) return i; return -1; }
+  $("list").addEventListener("click", function(e){
+    var t = e.target, i;
+    if ((i = t.getAttribute("data-up")) !== null){ i = idx(i); if (i > 0){ var a = files[i]; files[i] = files[i-1]; files[i-1] = a; } }
+    else if ((i = t.getAttribute("data-down")) !== null){ i = idx(i); if (i < files.length-1){ var b = files[i]; files[i] = files[i+1]; files[i+1] = b; } }
+    else if ((i = t.getAttribute("data-del")) !== null){ files.splice(idx(i), 1); }
+    else return;
+    render();
+  });
+  document.querySelectorAll("[data-sort]").forEach(function(b){
+    b.addEventListener("click", function(){
+      var k = b.dataset.sort;
+      files.sort(function(a, c){
+        if (k === "date") return a.file.lastModified - c.file.lastModified;
+        if (k === "type") return kind(a.file).localeCompare(kind(c.file), "ko") || a.file.name.localeCompare(c.file.name, "ko", {numeric:true});
+        return a.file.name.localeCompare(c.file.name, "ko", {numeric:true});
+      });
+      render();
+    });
+  });
+  $("clear").addEventListener("click", function(){ files = []; $("result").classList.add("hide"); render(); });
+
+  /* 방식 */
+  function effMode(){
+    var m = $("mode").value;
+    if (m !== "auto") return m;
+    var fs = files.map(function(x){ return x.file; });
+    if (!fs.length) return "text";
+    if (fs.every(function(f){ return isPdf(f) || isImg(f); })) return "pdf";
+    if (fs.every(isCsv)) return "csv";
+    return "text";
+  }
+  var NAMES = { text: "텍스트·문서 한 개로", csv: "CSV 표 한 개로", pdf: "PDF 한 개로" };
+  function refreshOpts(){
+    var m = effMode();
+    $("textOpts").classList.toggle("hide", m !== "text");
+    $("csvOpts").classList.toggle("hide", m !== "csv");
+    $("ext").textContent = m === "pdf" ? ".pdf" : m === "csv" ? ".csv" : "." + $("fmt").value;
+    $("modeNote").textContent = ($("mode").value === "auto" ? "자동 선택: " : "선택한 방식: ") + NAMES[m] + " 합쳐요.";
+  }
+  ["mode","fmt"].forEach(function(id){ $(id).addEventListener("change", refreshOpts); });
+
+  /* 읽기 도구 */
+  async function readText(f){
+    var buf = await f.arrayBuffer();
+    try { return new TextDecoder("utf-8", { fatal: true }).decode(buf).replace(/^\uFEFF/, ""); }
+    catch(e){ return new TextDecoder("euc-kr").decode(buf); }
+  }
+  function parseCSV(t, d){
+    var rows = [], row = [], f = "", q = false;
+    for (var i = 0; i < t.length; i++){
+      var c = t[i];
+      if (q){
+        if (c === '"'){ if (t[i+1] === '"'){ f += '"'; i++; } else q = false; } else f += c;
+      } else if (c === '"') q = true;
+      else if (c === d){ row.push(f); f = ""; }
+      else if (c === "\n" || c === "\r"){ if (c === "\r" && t[i+1] === "\n") i++; row.push(f); rows.push(row); row = []; f = ""; }
+      else f += c;
+    }
+    if (f !== "" || row.length){ row.push(f); rows.push(row); }
+    return rows.filter(function(r){ return !(r.length === 1 && r[0] === ""); });
+  }
+  function cell(v, d){ v = v == null ? "" : String(v); return /["\r\n]/.test(v) || v.indexOf(d) > -1 ? '"' + v.replace(/"/g, '""') + '"' : v; }
+
+  /* 합치기 */
+  async function mergeText(items, skipped){
+    var md = $("fmt").value === "md", title = $("docTitle").value.trim() || "통합 문서";
+    var parts = [], names = [];
+    for (var i = 0; i < items.length; i++){
+      var f = items[i];
+      if (!isText(f)){ skipped.push(f.name + " (텍스트로 읽을 수 없는 형식)"); continue; }
+      try { parts.push({ f: f, text: (await readText(f)).replace(/\r\n/g, "\n").replace(/\s+$/, "") }); }
+      catch(e){ skipped.push(f.name + " (읽지 못함)"); }
+    }
+    var out = [], nl = "\n";
+    out.push(md ? "# " + title : title + nl + new Array(title.length * 2 + 1).join("="));
+    out.push((md ? "> " : "") + "합친 날짜: " + new Date().toLocaleString("ko-KR") + " · 파일 " + parts.length + "개");
+    if ($("optToc").checked && parts.length){
+      var toc = (md ? "## 목차" : "[목차]") + nl + parts.map(function(p, i){ return (i+1) + ". " + p.f.name; }).join(nl);
+      out.push(toc);
+    }
+    parts.forEach(function(p, i){
+      var head = md ? "## " + (i+1) + ". " + p.f.name : "======== " + (i+1) + ". " + p.f.name + " ========";
+      var block = [head];
+      if ($("optMeta").checked) block.push((md ? "*" : "") + size(p.f.size) + " · 수정 " + when(p.f) + (md ? "*" : ""));
+      var e = ext(p.f);
+      if (md && e !== "md" && e !== "markdown" && e !== "txt"){
+        var fence = "```"; while (p.text.indexOf(fence) > -1) fence += "`";
+        block.push(fence + (LANG[e] || "") + nl + p.text + nl + fence);
+      } else block.push(p.text);
+      out.push((md ? "---" + nl + nl : "") + block.join(nl + nl));
+    });
+    var text = out.join(nl + nl) + nl;
+    return { blob: new Blob([text], { type: "text/plain;charset=utf-8" }), preview: text, info: parts.length + "개 파일, " + text.split("\n").length.toLocaleString() + "줄" };
+  }
+
+  async function mergeCsv(items, skipped){
+    var cols = [], data = [], withSrc = $("optSrc").checked, d = ",";
+    for (var i = 0; i < items.length; i++){
+      var f = items[i];
+      if (!isCsv(f)){ skipped.push(f.name + " (CSV가 아님)"); continue; }
+      var rows = parseCSV(await readText(f), ext(f) === "tsv" ? "\t" : ",");
+      if (!rows.length){ skipped.push(f.name + " (비어 있음)"); continue; }
+      var head = rows[0].map(function(h){ return h.trim(); });
+      head.forEach(function(h){ if (cols.indexOf(h) < 0) cols.push(h); });
+      rows.slice(1).forEach(function(r){
+        var o = {}; head.forEach(function(h, k){ o[h] = r[k]; });
+        if (withSrc) o["원본파일"] = f.name;
+        data.push(o);
+      });
+    }
+    if (withSrc) cols.push("원본파일");
+    var lines = [cols.map(function(c){ return cell(c, d); }).join(d)];
+    data.forEach(function(o){ lines.push(cols.map(function(c){ return cell(o[c], d); }).join(d)); });
+    var text = lines.join("\r\n") + "\r\n";
+    return { blob: new Blob(["\uFEFF" + text], { type: "text/csv;charset=utf-8" }), preview: text, info: "열 " + cols.length + "개, 행 " + data.length.toLocaleString() + "개" };
+  }
+
+  function loadPdfLib(){
+    return new Promise(function(res, rej){
+      if (window.PDFLib) return res();
+      var s = document.createElement("script");
+      s.src = "https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js";
+      s.onload = res; s.onerror = function(){ rej(new Error("PDF 도구를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.")); };
+      document.head.appendChild(s);
+    });
+  }
+  async function toPng(f){
+    var bmp = await createImageBitmap(f), c = document.createElement("canvas");
+    c.width = bmp.width; c.height = bmp.height; c.getContext("2d").drawImage(bmp, 0, 0);
+    var blob = await new Promise(function(r){ c.toBlob(r, "image/png"); });
+    return new Uint8Array(await blob.arrayBuffer());
+  }
+  async function mergePdf(items, skipped){
+    await loadPdfLib();
+    var P = PDFLib.PDFDocument, out = await P.create(), pages = 0;
+    for (var i = 0; i < items.length; i++){
+      var f = items[i];
+      try {
+        if (isPdf(f)){
+          var src = await P.load(await f.arrayBuffer(), { ignoreEncryption: true });
+          (await out.copyPages(src, src.getPageIndices())).forEach(function(p){ out.addPage(p); pages++; });
+        } else if (isImg(f)){
+          var e = ext(f), img;
+          if (e === "jpg" || e === "jpeg") img = await out.embedJpg(await f.arrayBuffer());
+          else if (e === "png") img = await out.embedPng(await f.arrayBuffer());
+          else img = await out.embedPng(await toPng(f));
+          var W = 595.28, H = 841.89, m = 36, sc = Math.min((W - 2*m) / img.width, (H - 2*m) / img.height, 1);
+          var pg = out.addPage([W, H]), w = img.width * sc, h = img.height * sc;
+          pg.drawImage(img, { x: (W - w) / 2, y: (H - h) / 2, width: w, height: h }); pages++;
+        } else skipped.push(f.name + " (PDF나 이미지가 아님)");
+      } catch(err){ skipped.push(f.name + " (열 수 없는 파일)"); }
+    }
+    var bytes = await out.save();
+    return { blob: new Blob([bytes], { type: "application/pdf" }), preview: null, info: "총 " + pages + "쪽, " + size(bytes.length) };
+  }
+
+  $("go").addEventListener("click", async function(){
+    var btn = this, m = effMode(), skipped = [], items = files.map(function(x){ return x.file; });
+    btn.disabled = true; $("status").textContent = "합치는 중이에요..."; $("result").classList.add("hide");
+    try {
+      var r = await (m === "pdf" ? mergePdf : m === "csv" ? mergeCsv : mergeText)(items, skipped);
+      if (outUrl) URL.revokeObjectURL(outUrl);
+      outUrl = URL.createObjectURL(r.blob);
+      var name = ($("outName").value.trim() || "통합파일") + $("ext").textContent;
+      $("dl").href = outUrl; $("dl").download = name; $("dl").textContent = "「" + name + "」 내려받기 (" + size(r.blob.size) + ")";
+      $("summary").textContent = NAMES[m] + " 합쳤어요. " + r.info;
+      $("skipped").classList.toggle("hide", !skipped.length);
+      $("skipped").textContent = skipped.length ? "합치지 못한 파일: " + skipped.join(", ") : "";
+      var pv = $("preview");
+      pv.classList.toggle("hide", r.preview == null);
+      if (r.preview != null) pv.value = r.preview.length > 6000 ? r.preview.slice(0, 6000) + "\n\n… (미리보기는 여기까지예요)" : r.preview;
+      $("result").classList.remove("hide");
+      $("status").textContent = "";
+      $("result").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    } catch(err){
+      $("status").textContent = "문제가 생겼어요: " + err.message;
+    }
+    btn.disabled = false;
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
